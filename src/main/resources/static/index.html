@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Ai-FinFlow 智能记账</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; padding: 40px; margin: 0; }
+        .container { max-width: 900px; margin: auto; display: grid; grid-template-columns: 1fr 350px; gap: 20px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .input-group { display: flex; gap: 10px; margin-bottom: 25px; }
+        input { flex: 1; padding: 12px; border: 1px solid #d9d9d9; border-radius: 6px; outline: none; }
+        button { padding: 10px 20px; background: #1890ff; color: white; border: none; border-radius: 6px; cursor: pointer; }
+        button:hover { background: #40a9ff; }
+        .bill-item { padding: 12px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+        .del-btn { color: #ff4d4f; cursor: pointer; font-size: 13px; margin-left: 10px; }
+        .tag { background: #e6f7ff; color: #1890ff; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        #chart { width: 100%; height: 300px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h2>💰 智能记账</h2>
+        <div class="input-group">
+            <input type="text" id="rawText" placeholder="说点什么...如：中午吃盖饭15元">
+            <button onclick="addBill()">记一笔</button>
+        </div>
+        <div id="billList">加载中...</div>
+    </div>
+
+    <div class="card">
+        <h3>📊 消费统计</h3>
+
+        <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+            <input type="month" id="monthPicker" style="flex: 2; padding: 5px;">
+            <button onclick="updateChart('month')" style="padding: 5px 10px; font-size: 12px; flex: 1;">月度统计</button>
+        </div>
+
+        <div style="margin-bottom: 25px; display: flex; align-items: center; gap: 10px;">
+            <input type="number" id="yearPicker" value="2026" min="2020" max="2030" style="flex: 2; padding: 5px;">
+            <button onclick="updateChart('year')" style="padding: 5px 10px; font-size: 12px; background: #faad14; flex: 1;">年度统计</button>
+        </div>
+
+        <div id="chart"></div>
+    </div>
+</div>
+
+<script>
+    let myChart = echarts.init(document.getElementById('chart'));
+
+    // 初始化
+    fetchBills();
+    updateChart('month');
+
+    // 1. 获取账单并渲染
+    function fetchBills() {
+        fetch('/api/bill/all').then(res => res.json()).then(res => {
+            const list = document.getElementById('billList');
+            list.innerHTML = res.data.map(item => `
+                    <div class="bill-item">
+                        <div>
+                            <strong>${item.note}</strong> <span class="tag">${item.category}</span>
+                            <div style="font-size:12px; color:#999">${item.billDate}</div>
+                        </div>
+                        <div>
+                            <span style="color: #f5222d; font-weight: bold;">￥${item.amount}</span>
+                            <span class="del-btn" onclick="deleteBill(${item.id})">删除</span>
+                        </div>
+                    </div>
+                `).reverse().join('');
+        });
+    }
+
+    // 2. 删除账单
+    function deleteBill(id) {
+        if(!confirm('确定删除这条记录吗？')) return;
+        fetch('/api/bill/' + id, { method: 'DELETE' })
+            .then(() => {
+                fetchBills();
+                updateChart('month');
+            });
+    }
+
+    // 3. AI 记账
+    function addBill() {
+        const text = document.getElementById('rawText').value;
+        if(!text) return;
+        fetch('/api/bill/ai?rawText=' + encodeURIComponent(text), { method: 'POST' })
+            .then(() => {
+                document.getElementById('rawText').value = '';
+                fetchBills();
+                updateChart('month');
+            });
+    }
+
+    // 4. 更新饼图
+    // 设置选择器的初始值（默认当前年月）
+    const now = new Date();
+    document.getElementById('monthPicker').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    document.getElementById('yearPicker').value = now.getFullYear();
+
+    function updateChart(type) {
+        let url = "";
+        let param = "";
+
+        if (type === 'month') {
+            const monthVal = document.getElementById('monthPicker').value; // 获取格式如 "2026-05"
+            if (!monthVal) return alert("请选择月份");
+            url = '/api/bill/category-stat?';
+            param = `month=${monthVal}`;
+        } else {
+            const yearVal = document.getElementById('yearPicker').value; // 获取格式如 "2026"
+            if (!yearVal) return alert("请输入年份");
+            url = '/api/bill/year-stat?';
+            param = `year=${yearVal}`;
+        }
+
+        fetch(url + param)
+            .then(res => res.json())
+            .then(res => {
+                const chartData = res.data.map(d => ({ name: d.category, value: d.totalAmount }));
+
+                // 如果没数据，给个友好提示
+                if(chartData.length === 0) {
+                    myChart.setOption({
+                        title: { text: '该时段暂无数据', left: 'center', top: 'center' },
+                        series: [{ data: [] }]
+                    });
+                    return;
+                }
+
+                myChart.setOption({
+                    title: { text: '' }, // 清除提示
+                    tooltip: { trigger: 'item', formatter: '{b}: ￥{c} ({d}%)' },
+                    series: [{
+                        name: '消费分类',
+                        type: 'pie',
+                        radius: ['40%', '70%'], // 变成环形图，更高级一点
+                        avoidLabelOverlap: false,
+                        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                        data: chartData
+                    }]
+                });
+            });
+    }
+</script>
+</body>
+</html>

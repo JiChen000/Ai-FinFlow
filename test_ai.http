@@ -1,0 +1,30 @@
+### GET request to example server
+GET https://examples.http-client.intellij.net/get
+    ?generated-in=IntelliJ IDEA
+### 测试 AI 自动记账
+POST http://localhost:8080/api/bill/ai?rawText=今天中午在二食堂吃盖饭花了6.56块钱
+
+### 基础生活类（测试不同分类提取）
+### 餐饮类
+POST http://localhost:8080/api/bill/ai?rawText=晚上在校门口吃火锅花了128元
+### 交通类
+POST http://localhost:8080/api/bill/ai?rawText=打车去火车站花了35.5块钱
+### 购物类
+POST http://localhost:8080/api/bill/ai?rawText=超市买零食和洗衣液一共花了68.9
+
+
+###模糊语言类（测试 AI 的逻辑推理能力）
+### 自动计算与识别
+POST http://localhost:8080/api/bill/ai?rawText=买了三瓶可乐一共9块9
+### 含有口语化描述
+POST http://localhost:8080/api/bill/ai?rawText=刚才给手机充了一百块话费
+
+
+### 时间跨度类（测试日期解析）
+### 过去的时间
+POST http://localhost:8080/api/bill/ai?rawText=昨天下午去电影院看电影花了45元
+### 具体的日期（看 AI 是否会覆盖默认日期）
+POST http://localhost:8080/api/bill/ai?rawText=2026年5月1日去旅游买纪念品花了200
+
+### 无关类测试
+POST http://localhost:8080/api/bill/ai?rawText=今天天气真不错

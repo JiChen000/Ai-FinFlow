@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    # 注意：如果 MySQL 在本地且端口是 3306，地址如下
+    url: jdbc:mysql://localhost:3306/ai_finflow_db?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true
+    username: root        # 你的数据库账号
+    password: '@Hzr15975346'    # 你的数据库密码yourpassword
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# MyBatis-Plus 配置：打印 SQL 日志到控制台，方便你 Debug
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto # 对应数据库自增
+
+# 自定义ai配置
+ai:
+  api:
+    # 这里的冒号后面是“默认值”，如果环境变量没填，就用默认值
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:REPLACE_ME_WITH_YOUR_KEY}
+    model: ${AI_MODEL:gpt-3.5-turbo}
